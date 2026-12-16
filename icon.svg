@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="dcw-capsule" x1="6" y1="24" x2="30" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6FAFE6"/>
+      <stop offset="1" stop-color="#A6D2F4"/>
+    </linearGradient>
+    <linearGradient id="dcw-drop" x1="24" y1="6.6" x2="27.4" y2="15.6" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93CAF3"/>
+      <stop offset="1" stop-color="#5B9BDB"/>
+    </linearGradient>
+  </defs>
+  <rect x="4.5" y="23.5" width="27" height="9.5" rx="4.75" stroke="url(#dcw-capsule)" stroke-width="2"/>
+  <g stroke="#A8D3F3" stroke-width="1.5" stroke-linecap="round">
+    <path d="M12 6.5v11"/>
+    <path d="m7.4 9.15 9.2 5.7"/>
+    <path d="m7.4 14.85 9.2-5.7"/>
+  </g>
+  <path d="M25.2 6.6c1.6 2.6 2.9 4.3 2.9 6a2.9 2.9 0 0 1-5.8 0c0-1.7 1.3-3.4 2.9-6Z" fill="url(#dcw-drop)"/>
+  <circle cx="30.3" cy="15.1" r="1.15" fill="#79B5E7"/>
+</svg>

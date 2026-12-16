@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dsh-composer-weather · offline harness</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      --dsw-alias-brand-primary: #2f6db8;
+      --dsw-alias-border-l2: rgba(30, 52, 80, 0.16);
+      --dsw-alias-bg-layer-1: #ffffff;
+      --dsw-alias-label-primary: #1c2838;
+      --dsw-alias-label-secondary: #5f6f84;
+      --dsw-alias-label-tertiary: #7c8ba0;
+      --dsw-alias-interactive-bg-hover: rgba(30, 52, 80, 0.05);
+      --dsw-radius-lg: 14px;
+      --dsw-radius-md: 12px;
+      --dsw-radius-panel: 26px;
+      --dcw-page: #f3f6fa;
+      --dcw-panel-glow: rgba(152, 193, 238, 0.24);
+      --dcw-card: linear-gradient(180deg, rgba(255, 255, 255, 0.985), rgba(247, 250, 255, 0.985));
+      --dcw-card-border: rgba(30, 52, 80, 0.16);
+      --dcw-card-shadow: 0 26px 60px -30px rgba(57, 91, 132, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --dcw-text: #1c2838;
+      --dcw-muted: #64748b;
+      --dcw-faint: #8b98ab;
+      --dcw-chip: #edf2f8;
+      --dcw-send-bg: #1d2938;
+      --dcw-send-fg: #ffffff;
+      overflow: hidden;
+      background: var(--dcw-page);
+      color: var(--dcw-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body[data-ds-dark-theme] {
+      --dsw-alias-brand-primary: #78b5ee;
+      --dsw-alias-border-l2: rgba(255, 255, 255, 0.14);
+      --dsw-alias-bg-layer-1: #11161e;
+      --dsw-alias-label-primary: #e7edf6;
+      --dsw-alias-label-secondary: #9ba8ba;
+      --dsw-alias-label-tertiary: #748195;
+      --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.06);
+      --dcw-page: #07090d;
+      --dcw-panel-glow: rgba(79, 116, 164, 0.13);
+      --dcw-card: linear-gradient(180deg, rgba(24, 29, 38, 0.97), rgba(13, 17, 24, 0.985));
+      --dcw-card-border: rgba(255, 255, 255, 0.14);
+      --dcw-card-shadow: 0 26px 64px -26px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+      --dcw-text: #e7edf6;
+      --dcw-muted: #8e9aad;
+      --dcw-faint: #5f6b7d;
+      --dcw-chip: #111720;
+      --dcw-send-bg: #f2f6fb;
+      --dcw-send-fg: #0b1017;
+    }
+    #page { position: relative; height: 100%; overflow: hidden; background: radial-gradient(1100px 520px at 50% 112%, var(--dcw-panel-glow), transparent 72%), var(--dcw-page); }
+    .mock-topbar { position: relative; z-index: 20; height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 32px; border-bottom: 1px solid var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dcw-page) 84%, transparent); backdrop-filter: blur(16px); font-size: 14px; font-weight: 600; }
+    .mock-test { padding: 3px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dcw-muted); font-size: 10.5px; font-weight: 500; letter-spacing: 0.04em; }
+    .conversation { position: relative; height: calc(100% - 58px); overflow: hidden; }
+    .transcript { width: min(820px, calc(100vw - 40px)); margin: 0 auto; padding-top: 58px; display: flex; flex-direction: column; gap: 22px; font-size: 14px; line-height: 1.75; }
+    .transcript .bubble { align-self: flex-end; max-width: 78%; padding: 11px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 18px 18px 6px 18px; background: color-mix(in srgb, var(--dsw-text) 8%, transparent); }
+    .transcript p { margin: 0; color: var(--dcw-text); }
+    .transcript .lead { color: var(--dcw-muted); }
+    .composer-seat { position: absolute; left: 0; right: 0; bottom: 42px; z-index: 9; display: flex; justify-content: center; }
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: min(820px, calc(100vw - 40px));
+      max-width: 820px;
+      padding-top: 8px;
+      border: 0;
+      border-radius: var(--dsw-radius-panel);
+      background: var(--dcw-card);
+      box-shadow: var(--dcw-card-shadow);
+      outline: 1px solid var(--dcw-card-border);
+      outline-offset: -1px;
+      font-size: 14px;
+      line-height: 24px;
+    }
+    .overlayAnchor { position: absolute; inset: 0 0 auto; height: 0; }
+    .grow { position: relative; padding: 6px 20px 0; }
+    .grow .placeholder { position: absolute; top: 6px; left: 20px; color: var(--dcw-muted); font-size: 15.5px; line-height: 25px; letter-spacing: 0.004em; }
+    .grow .draft { min-height: 50px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 4px 16px 10px; }
+    .tools { display: flex; align-items: center; gap: 10px; color: var(--dcw-muted); font-size: 12.5px; }
+    .plus { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dcw-chip); font-size: 18px; font-weight: 300; line-height: 1; padding-bottom: 2px; }
+    .send { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dcw-send-bg); color: var(--dcw-send-fg); font-size: 16px; font-weight: 600; }
+    .trailing { display: flex; align-items: center; gap: 10px; color: var(--dcw-muted); font-size: 12.5px; }
+    #shell-overlay { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+    #config-root { display: none; position: fixed; z-index: 60; top: 86px; left: 50%; width: min(760px, calc(100vw - 40px)); transform: translateX(-50%); }
+    body.show-config #config-root { display: block; }
+    body.show-config #page { filter: saturate(0.72); }
+    body.show-config .conversation { opacity: 0.1; }
+    body.show-config .mock-topbar::after { content: "配置页 / bundle config"; margin-left: auto; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dcw-muted); font-size: 11px; font-weight: 500; }
+    body.blank .transcript { display: none; }
+    body.blank .composer-seat { bottom: 50%; transform: translateY(50%); }
+    @media (max-width: 780px) {
+      .mock-topbar { padding: 0 14px; }
+      .composer-seat { bottom: 28px; }
+      .card { width: calc(100vw - 24px); border-radius: 24px; }
+      .transcript { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="page">
+    <div class="mock-topbar">DeepSeek Harness <span class="mock-test">offline harness · DSH 0.3.0-rc.2 DOM shape</span></div>
+    <main class="conversation" id="conversation"></main>
+    <div id="shell-overlay"></div>
+    <div id="config-root"></div>
+  </div>
+  <script src="vendor/react.production.min.js"></script>
+  <script src="vendor/react-dom.production.min.js"></script>
+  <script>
+    window.__ModuleLoader__ = {
+      captured: null,
+      load(module) { this.captured = module; },
+    };
+  </script>
+  <script src="../client.js"></script>
+  <script src="harness.js"></script>
+</body>
+</html>

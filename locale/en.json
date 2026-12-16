@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Composer weather",
+    "description": "A small, restrained weather layer above the composer: snow or fine rain. Composer-local ambient animation with no draft interaction and no theme overrides. It appears as soon as the bundle is enabled; choose snow (default) or rain on this bundle's page."
+  }
+}

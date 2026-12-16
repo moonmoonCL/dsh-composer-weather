@@ -1,0 +1,68 @@
+{
+  "name": "dsh-composer-weather",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Restrained ambient weather above the DeepSeek Harness composer: snow or fine rain, local to the input and without draft interaction.",
+  "type": "module",
+  "license": "MIT",
+  "author": "moonmoonCL",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moonmoonCL/dsh-composer-weather.git"
+  },
+  "homepage": "https://github.com/moonmoonCL/dsh-composer-weather#readme",
+  "bugs": {
+    "url": "https://github.com/moonmoonCL/dsh-composer-weather/issues"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek",
+    "deepseek-harness",
+    "composer",
+    "weather",
+    "ambient",
+    "canvas",
+    "snow",
+    "rain"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icon.svg",
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/validate.mjs && node test/browser-test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

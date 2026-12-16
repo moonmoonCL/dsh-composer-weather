@@ -1,0 +1,7 @@
+# dsh-composer-weather bundle
+#
+# The client half owns everything: the ambient weather canvas, its weather
+# preference, and the configuration card on this bundle's Plugins page.
+- insert:
+    - id: composer-weather
+      name: dsh-composer-weather

@@ -1,0 +1,93 @@
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
+const json = (rel) => JSON.parse(read(rel));
+let passed = 0;
+const failures = [];
+
+function check(name, condition, detail = '') {
+  if (condition) {
+    passed += 1;
+  } else {
+    failures.push(`${name}${detail ? ` — ${detail}` : ''}`);
+  }
+}
+
+const pkg = json('package.json');
+check('package name', pkg.name === 'dsh-composer-weather', pkg.name);
+check('version is 0.1.x', /^0\.1\.\d+$/.test(pkg.version), pkg.version);
+check('type module', pkg.type === 'module');
+check('license declared', pkg.license === 'MIT');
+check('engines.dsh accepts the running version line', pkg.engines?.dsh === '^0.3.0-rc.2', pkg.engines?.dsh);
+check('bundle patch declared', pkg.dsh?.bundle?.patch === './cordis.patch.yml');
+check('client platform is web', pkg.dsh?.client?.platform === 'web');
+check('client loads immediately', pkg.dsh?.client?.immediately === true);
+for (const dep of ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-conversation', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-plugin-manager']) {
+  check(`client inject lists ${dep}`, pkg.dsh?.client?.inject?.includes(dep));
+}
+
+for (const exportKey of ['.', './client', './locale/*.json', './icon', './package.json']) {
+  check(`exports has ${exportKey}`, Object.hasOwn(pkg.exports ?? {}, exportKey));
+}
+for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'LICENSE', 'README.md']) {
+  check(`required resource ${file} exists`, existsSync(resolve(root, file)));
+}
+for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md', 'LICENSE']) {
+  check(`files includes ${entry}`, pkg.files?.includes(entry));
+}
+for (const file of ['index.js', 'client.js']) {
+  const result = spawnSync(process.execPath, ['--check', resolve(root, file)], { encoding: 'utf8' });
+  check(`node --check ${file}`, result.status === 0, result.stderr.trim().split('\n')[0]);
+}
+
+const patch = read('cordis.patch.yml');
+check('patch ids the row composer-weather', /^\s*-\s*id:\s*composer-weather\s*$/m.test(patch));
+check('patch names the package dsh-composer-weather', /^\s*name:\s*dsh-composer-weather\s*$/m.test(patch));
+check('patch inserts into the loader', /^-\s*insert:/m.test(patch));
+
+const host = read('index.js');
+check('Host half exports apply', /export\s+function\s+apply\s*\(/.test(host));
+
+const client = read('client.js');
+check('client module id equals the package name', client.includes("id: 'dsh-composer-weather'"));
+check('client uses only snow and rain', /return value === 'snow' \|\| value === 'rain' \? value : null/.test(client));
+check('client does not read the draft', !/\buseInput\b|data-composer-input|innerText|\.textContent(?!\s*=)/.test(client));
+check('client has no network calls', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(client));
+check('client has no pointer / keyboard / wheel / click handlers', !/onPointer|onMouse|onKey|onWheel|onClick|addEventListener\(['"](key|pointer|mouse|wheel|click)/.test(client));
+check('client registers conversation.input.overlay', client.includes("ctx.slots.inject('conversation.input.overlay'"));
+check('client registers bundle config keyed by package name', client.includes("key: PACKAGE") && client.includes("ctx.slots.inject('plugins.bundle.config'"));
+check('client registers the blank-session fallback', client.includes("ctx.slots.inject('shell.overlay'"));
+check('configurable weather is persisted locally', client.includes("localStorage.setItem(STORAGE_KEY, valid)"));
+check('reduced-motion preference is respected', client.includes("window.matchMedia('(prefers-reduced-motion: reduce)')"));
+check('visibility is respected', client.includes("document.addEventListener('visibilitychange'"));
+check('DPR is capped at 2', /Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/.test(client));
+check('no external assets are loaded by the client', !/https?:\/\//.test(client));
+
+const zh = json('locale/zh.json');
+const en = json('locale/en.json');
+for (const [name, locale] of [['zh', zh], ['en', en]]) {
+  check(`${name} meta title`, typeof locale.meta?.title === 'string' && locale.meta.title.length > 0);
+  check(`${name} meta description`, typeof locale.meta?.description === 'string' && locale.meta.description.length > 20);
+}
+check('zh title is the agreed name', zh.meta.title === '输入框天气', zh.meta.title);
+check('en title is sentence case', en.meta.title === 'Composer weather', en.meta.title);
+check('en description mentions both weathers', /snow/i.test(en.meta.description) && /rain/i.test(en.meta.description));
+check('zh description mentions both weathers', zh.meta.description.includes('细雪') && zh.meta.description.includes('细雨'));
+
+const icon = read('icon.svg');
+check('icon is 36×36 artwork', /<svg[^>]*width="36"[^>]*height="36"[^>]*viewBox="0 0 36 36"/.test(icon));
+check('icon is self-contained', !/<script|<style|<foreignObject|<image|href=|url\(['"]?http/i.test(icon));
+check('icon has no animation or text', !/<animate|@keyframes|<text/i.test(icon));
+const svgBytes = statSync(resolve(root, 'icon.svg')).size;
+check('icon below 256 KiB', svgBytes < 256 * 1024, `${svgBytes} bytes`);
+
+if (failures.length > 0) {
+  console.error(`validate: ${passed} checks passed, ${failures.length} failed`);
+  for (const failure of failures) console.error(`  FAIL  ${failure}`);
+  process.exit(1);
+}
+console.log(`validate: ${passed} checks passed`);
