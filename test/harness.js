@@ -64,6 +64,7 @@
   if (!captured) throw new Error('client.js was not captured by the harness loader');
   const plugin = captured.factory(function requireShim(name) {
     if (name === 'react') return window.React;
+    if (name === 'react-dom') return window.ReactDOM;
     throw new Error(`unexpected require(${name})`);
   });
   if (!plugin || typeof plugin.apply !== 'function') throw new Error('client module did not return { apply }');
@@ -73,6 +74,7 @@
 
   function cardHtml(withAnchor) {
     return `
+      <div class="hero-headline" data-harness-hero>探索未至之境</div>
       <section class="transcript">
         <div class="bubble">给输入框加一点细雪或细雨，安静一点，不要抢走输入框的注意力。</div>
         <p>当然。天气只停在输入框上方大约 160px 的地方，是纯氛围动画：不读取草稿，不响应发送，也不会改动主题。</p>
@@ -86,6 +88,7 @@
             <div class="tools"><span class="plus">+</span><span>DeepSeek</span></div>
             <div class="trailing"><span>Auto</span><span class="send">↑</span></div>
           </div>
+          <div class="dock" data-harness-dock><span>Context 0%</span></div>
         </div>
       </div>`;
   }
@@ -95,11 +98,11 @@
       try { root.unmount(); } catch { /* already gone */ }
     }
     roots = [];
-    const conversation = document.getElementById('conversation');
-    const shell = document.getElementById('shell-overlay');
+    const conversation = document.getElementById('conversation-stage');
+    const heroFrame = document.getElementById('hero-frame-root');
     const config = document.getElementById('config-root');
     conversation.innerHTML = '';
-    shell.innerHTML = '';
+    heroFrame.innerHTML = '';
     config.innerHTML = '';
   }
 
@@ -122,7 +125,7 @@
     document.body.classList.toggle('blank', state.mode === 'blank');
     document.body.classList.toggle('show-config', params.get('config') === '1');
 
-    const conversation = document.getElementById('conversation');
+    const conversation = document.getElementById('conversation-stage');
     conversation.innerHTML = cardHtml(state.mode === 'session');
 
     if (state.mode === 'session') {
@@ -135,10 +138,15 @@
       }
     }
 
-    const blankEntry = byName('shell.overlay');
-    if (blankEntry) {
-      const root = ReactDOM.createRoot(document.getElementById('shell-overlay'));
-      root.render(React.createElement(blankEntry.Component, {}));
+    // Conversation's hero.frame HOC exists only inside the Conversation view;
+    // `hero` is true only on the blank home. It wraps the content in real DSH.
+    const frameEntry = byName('conversation.hero.frame');
+    if (frameEntry) {
+      const root = ReactDOM.createRoot(document.getElementById('hero-frame-root'));
+      root.render(React.createElement(frameEntry.Component, {
+        hero: state.mode === 'blank',
+        children: React.createElement('div', { 'data-harness-frame-child': '', hidden: true }, 'conversation body'),
+      }));
       roots.push(root);
     }
 

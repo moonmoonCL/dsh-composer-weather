@@ -26,17 +26,18 @@ check('engines.dsh accepts the running version line', pkg.engines?.dsh === '^0.3
 check('bundle patch declared', pkg.dsh?.bundle?.patch === './cordis.patch.yml');
 check('client platform is web', pkg.dsh?.client?.platform === 'web');
 check('client loads immediately', pkg.dsh?.client?.immediately === true);
-for (const dep of ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-conversation', '@deepseek-ai/dsh-client-ui-layout', '@deepseek-ai/dsh-client-ui-plugin-manager']) {
+for (const dep of ['@deepseek-ai/dsh-client-locale', '@deepseek-ai/dsh-client-ui-conversation', '@deepseek-ai/dsh-client-ui-plugin-manager']) {
   check(`client inject lists ${dep}`, pkg.dsh?.client?.inject?.includes(dep));
 }
+check('client no longer injects the unused ui-layout package', !pkg.dsh?.client?.inject?.includes('@deepseek-ai/dsh-client-ui-layout'));
 
 for (const exportKey of ['.', './client', './locale/*.json', './icon', './package.json']) {
   check(`exports has ${exportKey}`, Object.hasOwn(pkg.exports ?? {}, exportKey));
 }
-for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'LICENSE', 'README.md']) {
+for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'LICENSE', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/DESIGN.md', '.github/workflows/test.yml', '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml']) {
   check(`required resource ${file} exists`, existsSync(resolve(root, file)));
 }
-for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md', 'LICENSE']) {
+for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'docs', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) {
   check(`files includes ${entry}`, pkg.files?.includes(entry));
 }
 for (const file of ['index.js', 'client.js']) {
@@ -60,12 +61,24 @@ check('client has no network calls', !/\bfetch\s*\(|XMLHttpRequest|WebSocket|Eve
 check('client has no pointer / keyboard / wheel / click handlers', !/onPointer|onMouse|onKey|onWheel|onClick|addEventListener\(['"](key|pointer|mouse|wheel|click)/.test(client));
 check('client registers conversation.input.overlay', client.includes("ctx.slots.inject('conversation.input.overlay'"));
 check('client registers bundle config keyed by package name', client.includes("key: PACKAGE") && client.includes("ctx.slots.inject('plugins.bundle.config'"));
-check('client registers the blank-session fallback', client.includes("ctx.slots.inject('shell.overlay'"));
+check('client registers the blank-home fallback through conversation.hero.frame', client.includes("ctx.slots.inject('conversation.hero.frame'") && client.includes('function HeroWeatherFrame'));
+check('client no longer registers an app-wide shell.overlay', !client.includes("ctx.slots.inject('shell.overlay'"));
 check('configurable weather is persisted locally', client.includes("localStorage.setItem(STORAGE_KEY, valid)"));
 check('reduced-motion preference is respected', client.includes("window.matchMedia('(prefers-reduced-motion: reduce)')"));
 check('visibility is respected', client.includes("document.addEventListener('visibilitychange'"));
 check('DPR is capped at 2', /Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/.test(client));
 check('no external assets are loaded by the client', !/https?:\/\//.test(client));
+check('card isolation and canvas z-index replace the toolbar :last-child hack', client.includes('[data-composer-card]:has([data-dcw-session])') && client.includes('isolation: isolate') && client.includes('zIndex: -1') && !client.includes('> :last-child'));
+check('frost is cached as an offscreen layer and blitted', client.includes('function paintFrostLayer') && client.includes('function ensureFrostLayer') && client.includes('ctx.drawImage(frostLayer') && !client.includes('function renderFrost'));
+check('blank home uses a card portal and a mirrored background sky canvas', client.includes('createPortal') && client.includes("'data-dcw-blank-session'") && client.includes("'data-dcw-blank-sky'") && client.includes('skyCanvas') && client.includes('mirrorSky'));
+check('blank local layer is clipped below the sky band', client.includes('clipPath: `inset(${BAND}px 0 0 0)`'));
+check('config descriptions and footer use the AA secondary label token', /\.dcw-option-desc\s*\{[^}]*var\(--dsw-alias-label-secondary/.test(client) && /\.dcw-config-foot\s*\{[^}]*var\(--dsw-alias-label-secondary/.test(client) && !/\.dcw-config-foot\s*\{[^}]*label-tertiary/.test(client));
+check('config includes static weather swatches', client.includes('function WeatherSwatch') && client.includes('className: \'dcw-swatch\'') && client.includes('h(WeatherSwatch, { kind: option.value })'));
+check('browser harness reproduces the real row then dock order', /data-harness-toolbar[\s\S]*?data-harness-dock/.test(read('test/harness.js')));
+check('browser tests assert composited pixels, caching, pause/resume and storage failures', ['Page.captureScreenshot', 'stroke === 0', 'fillRect === 0', 'visibilitychange', 'IntersectionObserver', 'localStorage.setItem', 'stays above', 'conversation.hero.frame'].every((needle) => read('test/browser-test.mjs').includes(needle)));
+check('CHANGELOG records the current version', read('CHANGELOG.md').includes(`## [${pkg.version}]`));
+check('README title and manifest agree on version', read('README.md').includes(`版本：\`${pkg.version}\``) && read('README.en.md').includes(`Version: \`${pkg.version}\``));
+check('CI runs npm test on pushes and pull requests', /npm test/.test(read('.github/workflows/test.yml')) && /pull_request/.test(read('.github/workflows/test.yml')));
 
 const zh = json('locale/zh.json');
 const en = json('locale/en.json');

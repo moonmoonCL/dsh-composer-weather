@@ -1,0 +1,26 @@
+name: Feature or design suggestion / 建议
+description: Propose an improvement that keeps the plugin restrained and ambient-only.
+title: "[Suggestion] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Current scope: Snow (default) and Rain only; no draft reading, input interception, hover controls, sound, network, seasonal switching or host restyling. Ideas outside that scope can still be discussed, but please explain why they fit.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or gap are you noticing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested improvement
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and tradeoffs
+      description: Does it add interactions, permissions, dependencies or animation cost? How could it remain opt-in and restrained?

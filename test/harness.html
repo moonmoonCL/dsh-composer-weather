@@ -64,6 +64,7 @@
     .transcript p { margin: 0; color: var(--dcw-text); }
     .transcript .lead { color: var(--dcw-muted); }
     .composer-seat { position: absolute; left: 0; right: 0; bottom: 42px; z-index: 9; display: flex; justify-content: center; }
+    .hero-headline { display: none; position: absolute; left: 0; right: 0; top: calc(50% - 160px); z-index: 1; text-align: center; font-size: 27px; font-weight: 650; line-height: 36px; letter-spacing: 0.02em; color: var(--dcw-text); pointer-events: none; }
     .card {
       position: relative;
       display: flex;
@@ -90,13 +91,16 @@
     .plus { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 50%; background: var(--dcw-chip); font-size: 18px; font-weight: 300; line-height: 1; padding-bottom: 2px; }
     .send { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dcw-send-bg); color: var(--dcw-send-fg); font-size: 16px; font-weight: 600; }
     .trailing { display: flex; align-items: center; gap: 10px; color: var(--dcw-muted); font-size: 12.5px; }
-    #shell-overlay { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+    /* Mirrors the real InputBar: a dock row follows the toolbar row. */
+    .dock { display: flex; align-items: center; justify-content: center; min-height: 16px; padding-bottom: 4px; color: var(--dcw-faint); font-size: 10px; line-height: 14px; }
+    #hero-frame-root { display: contents; }
     #config-root { display: none; position: fixed; z-index: 60; top: 86px; left: 50%; width: min(760px, calc(100vw - 40px)); transform: translateX(-50%); }
     body.show-config #config-root { display: block; }
     body.show-config #page { filter: saturate(0.72); }
     body.show-config .conversation { opacity: 0.1; }
     body.show-config .mock-topbar::after { content: "配置页 / bundle config"; margin-left: auto; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dcw-muted); font-size: 11px; font-weight: 500; }
     body.blank .transcript { display: none; }
+    body.blank .hero-headline { display: block; }
     body.blank .composer-seat { bottom: 50%; transform: translateY(50%); }
     @media (max-width: 780px) {
       .mock-topbar { padding: 0 14px; }
@@ -109,8 +113,10 @@
 <body>
   <div id="page">
     <div class="mock-topbar">DeepSeek Harness <span class="mock-test">offline harness · DSH 0.3.0-rc.2 DOM shape</span></div>
-    <main class="conversation" id="conversation"></main>
-    <div id="shell-overlay"></div>
+    <main class="conversation" id="conversation" data-conversation-content>
+      <div id="conversation-stage"></div>
+      <div id="hero-frame-root"></div>
+    </main>
     <div id="config-root"></div>
   </div>
   <script src="vendor/react.production.min.js"></script>

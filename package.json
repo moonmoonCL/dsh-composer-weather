@@ -1,6 +1,6 @@
 {
   "name": "dsh-composer-weather",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Restrained ambient weather above the DeepSeek Harness composer: snow or fine rain, local to the input and without draft interaction.",
   "type": "module",
@@ -44,7 +44,9 @@
     "locale/*.json",
     "icon.svg",
     "docs",
+    "CHANGELOG.md",
     "README.md",
+    "README.en.md",
     "LICENSE"
   ],
   "scripts": {
@@ -60,7 +62,6 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }

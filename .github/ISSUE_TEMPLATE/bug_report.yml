@@ -1,0 +1,68 @@
+name: Bug report / 问题反馈
+description: Something is broken, misaligned, unreadable, or using too much CPU.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste tokens, full DSH config files, private prompts or personal paths. Screenshots are welcome.
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH version
+      description: Shown in DSH settings / package.json / release tag.
+      placeholder: "0.3.0-rc.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was the plugin installed?
+      options:
+        - GitHub / Add plugin URL
+        - Release .tgz
+        - Local checkout / dev link
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: weather
+    attributes:
+      label: Which weather was selected?
+      options:
+        - Snow
+        - Rain
+        - Not sure / both
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: DSH theme
+      options:
+        - Dark
+        - Light
+        - System / both
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened?
+      description: Include the page (active conversation, blank new session, Plugins settings) and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enable plugin
+        2. Open ...
+        3. Observe ...
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and screenshots
+      description: OS, DSH Desktop or browser, window size/zoom, reduced-motion preference, console errors or a screenshot. Do not include credentials.

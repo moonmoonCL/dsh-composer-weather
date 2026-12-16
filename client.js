@@ -11,6 +11,16 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
+    // react-dom is part of the DSH browser shared-module table. Keep the
+    // import optional so an unusual host without it still gets the session
+    // overlay rather than failing the whole plugin.
+    let createPortal = null;
+    try {
+      const ReactDOM = require('react-dom');
+      if (ReactDOM && typeof ReactDOM.createPortal === 'function') createPortal = ReactDOM.createPortal;
+    } catch {
+      createPortal = null;
+    }
 
     const PACKAGE = 'dsh-composer-weather';
     const NS = 'composer-weather';
@@ -215,6 +225,13 @@ window.__ModuleLoader__.load({
       const subscribeWeatherValue = typeof options.subscribeWeather === 'function'
         ? options.subscribeWeather
         : subscribeWeather;
+      // Optional background slice for the blank home: the main Canvas owns the
+      // full simulation, and this second Canvas mirrors only its sky band so
+      // that it can sit behind the host's hero content.
+      const skyCanvas = options.skyCanvas && typeof options.skyCanvas.getContext === 'function'
+        ? options.skyCanvas
+        : null;
+      const skyCtx = skyCanvas ? skyCanvas.getContext('2d') : null;
 
       let width = 0;
       let height = 0;
@@ -238,7 +255,8 @@ window.__ModuleLoader__.load({
 
       let snowFlakes = [];
       let ridge = [];
-      let frostSpec = null;
+      let frostLayer = null;
+      let frostLayerKey = '';
       let rainDrops = [];
       let rainRipples = [];
 
@@ -564,7 +582,7 @@ window.__ModuleLoader__.load({
           reachX: 112, reachY: 64, needles: 22, grains: 96,
           alphaScale: 0.72, branching: 0.32,
         });
-        frostSpec = { needles, grains };
+        paintFrostLayer(needles, grains);
       }
 
       function drawFern(target, x, y, angle, len, lineWidth, alpha, depth, rand, rgb) {
@@ -615,30 +633,54 @@ window.__ModuleLoader__.load({
         target.closePath();
       }
 
-      function renderFrost() {
-        if (!frostSpec || width <= 0 || height <= 0) return;
+      function frostKey() {
+        return `${Math.round(width)}|${Math.round(height)}|${Math.round(radius)}|${dpr}|${dark ? 'dark' : 'light'}`;
+      }
+
+      function paintFrostLayer(needles, grains) {
+        frostLayer = null;
+        frostLayerKey = '';
+        if (width <= 0 || height <= 0) return;
+        const layer = document.createElement('canvas');
+        layer.width = Math.max(1, Math.round(width * dpr));
+        layer.height = Math.max(1, Math.round(height * dpr));
+        const g = layer.getContext('2d');
+        if (!g) return;
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
         const pal = dark
           ? { haze: '196,224,255', needle: '232,243,255', grain: '236,246,255', hazePeak: 0.155 }
           : { haze: '104,158,222', needle: '52,112,184', grain: '58,120,192', hazePeak: 0.16 };
 
-        ctx.save();
-        ctx.translate(0, BAND);
-        traceCardPath(ctx, width, height, radius);
-        ctx.clip();
-        drawSoftHaze(ctx, width, 0, Math.min(230, width * 0.4), Math.min(96, height * 0.7), pal.haze, pal.hazePeak);
-        drawSoftHaze(ctx, 0, height, Math.min(126, width * 0.24), Math.min(68, height * 0.5), pal.haze, pal.hazePeak * (dark ? 0.68 : 0.72));
-        for (let i = 0; i < frostSpec.needles.length; i += 1) {
-          const n = frostSpec.needles[i];
-          drawFern(ctx, n.x, n.y, n.angle, n.len, n.width, n.alpha, n.depth, mulberry32(n.seed), pal.needle);
+        // The whole frost texture is rasterised once into this offscreen layer.
+        g.save();
+        traceCardPath(g, width, height, radius);
+        g.clip();
+        drawSoftHaze(g, width, 0, Math.min(230, width * 0.4), Math.min(96, height * 0.7), pal.haze, pal.hazePeak);
+        drawSoftHaze(g, 0, height, Math.min(126, width * 0.24), Math.min(68, height * 0.5), pal.haze, pal.hazePeak * (dark ? 0.68 : 0.72));
+        for (let i = 0; i < needles.length; i += 1) {
+          const n = needles[i];
+          drawFern(g, n.x, n.y, n.angle, n.len, n.width, n.alpha, n.depth, mulberry32(n.seed), pal.needle);
         }
-        ctx.fillStyle = `rgb(${pal.grain})`;
-        for (let i = 0; i < frostSpec.grains.length; i += 1) {
-          const g = frostSpec.grains[i];
-          ctx.globalAlpha = clamp(g.alpha, 0, 1);
-          ctx.fillRect(g.x, g.y, g.size, g.size * 0.9);
+        g.fillStyle = `rgb(${pal.grain})`;
+        for (let i = 0; i < grains.length; i += 1) {
+          const grain = grains[i];
+          g.globalAlpha = clamp(grain.alpha, 0, 1);
+          g.fillRect(grain.x, grain.y, grain.size, grain.size * 0.9);
         }
-        ctx.globalAlpha = 1;
-        ctx.restore();
+        g.globalAlpha = 1;
+        g.restore();
+        frostLayer = layer;
+        frostLayerKey = frostKey();
+      }
+
+      function ensureFrostLayer() {
+        if (width <= 0 || height <= 0) return false;
+        const key = frostKey();
+        if (frostLayer && frostLayerKey === key) return true;
+        frostLayer = null;
+        frostLayerKey = '';
+        buildFrostSpec();
+        return Boolean(frostLayer && frostLayerKey === key);
       }
 
       /* ============================================================== *
@@ -782,14 +824,16 @@ window.__ModuleLoader__.load({
         if (weather === 'snow') {
           snowFlakes = [];
           ridge = [];
-          frostSpec = null;
+          frostLayer = null;
+          frostLayerKey = '';
           initSnow();
           rainDrops = [];
           rainRipples = [];
         } else if (weather === 'rain') {
           snowFlakes = [];
           ridge = [];
-          frostSpec = null;
+          frostLayer = null;
+          frostLayerKey = '';
           initRain();
         }
       }
@@ -806,13 +850,32 @@ window.__ModuleLoader__.load({
         ctx.clearRect(0, 0, width, BAND + height);
         ctx.globalAlpha = 1;
         if (weather === 'snow') {
-          // Frost first, then the thin rim, so the rim stays crisp on the edge.
-          renderFrost();
+          // Blit the cached frost texture first, then the volatile snow dust
+          // and thin rim. No frost vectors are redrawn on animation frames.
+          if (ensureFrostLayer() && frostLayer) {
+            ctx.drawImage(frostLayer, 0, BAND, width, height);
+          }
           renderSnowDust();
         } else if (weather === 'rain') {
           renderRain();
         }
         ctx.globalAlpha = 1;
+        mirrorSky();
+      }
+
+      function mirrorSky() {
+        if (!skyCanvas || !skyCtx || destroyed) return;
+        try {
+          const bandPx = Math.min(canvas.height, Math.max(1, Math.round(BAND * dpr)));
+          if (skyCanvas.width !== canvas.width) skyCanvas.width = canvas.width;
+          if (skyCanvas.height !== bandPx) skyCanvas.height = bandPx;
+          skyCtx.setTransform(1, 0, 0, 1, 0, 0);
+          skyCtx.clearRect(0, 0, skyCanvas.width, skyCanvas.height);
+          skyCtx.drawImage(canvas, 0, 0, canvas.width, bandPx, 0, 0, skyCanvas.width, skyCanvas.height);
+        } catch {
+          // Mirroring only supplies the background band; a transient context
+          // failure must never affect the local in-card weather.
+        }
       }
 
       function settleStill() {
@@ -867,8 +930,12 @@ window.__ModuleLoader__.load({
         const w = Math.max(1, nextWidth);
         const hh = Math.max(1, nextHeight);
         const r = Number.isFinite(nextRadius) ? Math.max(0, nextRadius) : 24;
-        const widthChanged = Math.abs(w - width) > 0.5 || snowFlakes.length === 0 && rainDrops.length === 0 && time === 0;
-        const geometryChanged = Math.abs(w - width) > 0.5 || Math.abs(hh - height) > 0.5 || Math.abs(r - radius) > 0.5;
+        const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+        const widthChanged = width === 0 || Math.abs(w - width) > 0.5;
+        const geometryChanged = widthChanged
+          || Math.abs(hh - height) > 0.5
+          || Math.abs(r - radius) > 0.5
+          || nextDpr !== dpr;
         if (!geometryChanged && canvas.width > 0) {
           if (!running) render();
           return;
@@ -876,15 +943,20 @@ window.__ModuleLoader__.load({
         width = w;
         height = hh;
         radius = r;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        dpr = nextDpr;
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round((BAND + height) * dpr));
-        if (widthChanged || snowFlakes.length === 0 && rainDrops.length === 0 && time === 0) {
+        if (skyCanvas) {
+          skyCanvas.width = canvas.width;
+          skyCanvas.height = Math.max(1, Math.round(BAND * dpr));
+        }
+        if (widthChanged) {
           resetWeather();
           if (reduced) settleStill();
           else render();
         } else {
-          if (weather === 'snow' && frostSpec) buildFrostSpec();
+          // Height, radius and DPR changes preserve the running simulation;
+          // the frost cache invalidates itself from frostKey().
           if (reduced) render();
           else render();
         }
@@ -971,9 +1043,13 @@ window.__ModuleLoader__.load({
           }
           snowFlakes = [];
           ridge = [];
-          frostSpec = null;
+          frostLayer = null;
+          frostLayerKey = '';
           rainDrops = [];
           rainRipples = [];
+          if (skyCtx) {
+            try { skyCtx.clearRect(0, 0, skyCanvas.width, skyCanvas.height); } catch { /* detached */ }
+          }
         },
       };
     }
@@ -1044,29 +1120,61 @@ window.__ModuleLoader__.load({
           height: `${BAND}px`,
           display: 'block',
           pointerEvents: 'none',
+          zIndex: -1,
         },
       });
     }
 
     /**
-     * Empty new-session composers have no `[data-composer-overlay]` anchor on
+     * Blank new-session composers have no `[data-composer-overlay]` anchor on
      * DSH 0.3.0-rc.2, so `conversation.input.overlay` is not mounted there.
-     * This shell overlay is a fallback for that single state: it paints over
-     * a blank, visible composer card and turns itself off as soon as an
-     * official overlay anchor exists (or no composer is on screen).
+     *
+     * The official `conversation.hero.frame` HOC is rendered only inside the
+     * Conversation view and receives `hero: true` only for that blank home.
+     * While that condition holds:
+     * - the main Canvas is portaled into the composer card, isolated above
+     *   its background and clipped to the card's own region, below its text
+     *   and controls;
+     * - a background Canvas inside this layer mirrors only the sky band with
+     *   negative z-index inside the positioned conversation body, so the
+     *   host's hero headline, workspace row and card paint above it.
+     * Everything follows layout by construction and unmounts entirely as soon
+     * as the blank home ends — no app-wide fixed layer, no global observer
+     * during a Session, and no retained engine.
      */
-    function BlankWeather() {
-      const canvasRef = React.useRef(null);
+    function HeroWeatherFrame({ hero, children }) {
+      const skyRef = React.useRef(null);
+      return h(
+        'div',
+        { className: 'dcw-hero-frame', 'data-dcw-hero-frame': '' },
+        hero
+          ? h('canvas', {
+              ref: skyRef,
+              'data-dcw-blank-sky': '',
+              'aria-hidden': 'true',
+              style: {
+                position: 'absolute',
+                left: '0px',
+                top: '0px',
+                width: '0px',
+                height: '0px',
+                display: 'block',
+                pointerEvents: 'none',
+                zIndex: -1,
+              },
+            })
+          : null,
+        children,
+        hero && createPortal ? h(BlankWeatherSurface, { skyRef }) : null,
+      );
+    }
+
+    function BlankWeatherSurface({ skyRef }) {
+      const [host, setHost] = React.useState(null);
 
       React.useEffect(() => {
-        const canvas = canvasRef.current;
-        if (!canvas || typeof canvas.getContext !== 'function') return undefined;
-
-        let engine = null;
-        let observedCard = null;
-        let resizeObserver = null;
-        let scheduled = 0;
         let stopped = false;
+        let scheduled = 0;
 
         function pickBlankCard() {
           const cards = document.querySelectorAll('[data-composer-card]');
@@ -1088,48 +1196,10 @@ window.__ModuleLoader__.load({
           return best;
         }
 
-        function hide() {
-          if (engine) engine.stop();
-          canvas.style.display = 'none';
-          if (resizeObserver) {
-            resizeObserver.disconnect();
-            resizeObserver = null;
-            observedCard = null;
-          }
-        }
-
         function sync() {
           if (stopped) return;
-          const card = pickBlankCard();
-          if (!card) {
-            hide();
-            return;
-          }
-          if (card !== observedCard) {
-            if (resizeObserver) resizeObserver.disconnect();
-            observedCard = card;
-            if (typeof ResizeObserver === 'function') {
-              resizeObserver = new ResizeObserver(schedule);
-              resizeObserver.observe(card);
-            }
-          }
-          const rect = card.getBoundingClientRect();
-          const cs = window.getComputedStyle(card);
-          const radius = parseFloat(cs.borderTopLeftRadius) || parseFloat(cs.borderTopRightRadius) || 24;
-          canvas.style.display = 'block';
-          canvas.style.left = `${rect.left}px`;
-          canvas.style.top = `${rect.top - BAND}px`;
-          canvas.style.width = `${rect.width}px`;
-          canvas.style.height = `${BAND + rect.height}px`;
-          if (!engine) {
-            engine = createAmbientEngine(canvas, { getWeather, subscribeWeather });
-            if (!engine) {
-              canvas.style.display = 'none';
-              return;
-            }
-          }
-          engine.resize(rect.width, rect.height, radius);
-          engine.start();
+          const next = pickBlankCard();
+          setHost((previous) => (previous === next ? previous : next));
         }
 
         function schedule() {
@@ -1140,37 +1210,168 @@ window.__ModuleLoader__.load({
           });
         }
 
-        const mutationObserver = new MutationObserver(schedule);
-        mutationObserver.observe(document.body, { childList: true, subtree: true });
+        // This surface exists only while `hero === true`, so the observer is
+        // alive only on the blank home — never during a Session.
+        const observer = new MutationObserver(schedule);
+        observer.observe(document.body, { childList: true, subtree: true });
         window.addEventListener('resize', schedule);
-        window.addEventListener('scroll', schedule, true);
-
         sync();
         return () => {
           stopped = true;
-          mutationObserver.disconnect();
+          observer.disconnect();
           window.removeEventListener('resize', schedule);
-          window.removeEventListener('scroll', schedule, true);
-          if (resizeObserver) resizeObserver.disconnect();
           if (scheduled) window.cancelAnimationFrame(scheduled);
-          if (engine) engine.destroy();
         };
       }, []);
 
+      if (!host || !createPortal) return null;
+      return createPortal(h(BlankWeatherCanvas, { card: host, skyRef }), host);
+    }
+
+    function BlankWeatherCanvas({ card, skyRef }) {
+      const canvasRef = React.useRef(null);
+
+      React.useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas || !card || typeof canvas.getContext !== 'function') return undefined;
+
+        const skyCanvas = skyRef && skyRef.current;
+        const skyHost = skyCanvas && typeof skyCanvas.closest === 'function'
+          ? skyCanvas.closest('[data-conversation-content]')
+          : null;
+        const engine = createAmbientEngine(canvas, {
+          getWeather,
+          subscribeWeather,
+          target: card,
+          skyCanvas,
+        });
+        if (!engine) return undefined;
+
+        let resizeObserver = null;
+        let hostObserver = null;
+        let scheduled = 0;
+
+        function sync() {
+          const rect = card.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1) return;
+          const cs = window.getComputedStyle(card);
+          const radius = parseFloat(cs.borderTopLeftRadius) || parseFloat(cs.borderTopRightRadius) || 24;
+          canvas.style.height = `${BAND + rect.height}px`;
+          if (skyCanvas && skyHost) {
+            const hostRect = skyHost.getBoundingClientRect();
+            skyCanvas.style.left = `${rect.left - hostRect.left + skyHost.scrollLeft}px`;
+            skyCanvas.style.top = `${rect.top - BAND - hostRect.top + skyHost.scrollTop}px`;
+            skyCanvas.style.width = `${rect.width}px`;
+            skyCanvas.style.height = `${BAND}px`;
+          }
+          engine.resize(rect.width, rect.height, radius);
+          engine.start();
+        }
+
+        function schedule() {
+          if (scheduled) return;
+          scheduled = window.requestAnimationFrame(() => {
+            scheduled = 0;
+            sync();
+          });
+        }
+
+        sync();
+        if (typeof ResizeObserver === 'function') {
+          resizeObserver = new ResizeObserver(schedule);
+          resizeObserver.observe(card);
+          if (skyHost) {
+            hostObserver = new ResizeObserver(schedule);
+            hostObserver.observe(skyHost);
+          }
+        }
+        window.addEventListener('resize', schedule);
+        return () => {
+          window.removeEventListener('resize', schedule);
+          if (resizeObserver) resizeObserver.disconnect();
+          if (hostObserver) hostObserver.disconnect();
+          if (scheduled) window.cancelAnimationFrame(scheduled);
+          engine.destroy();
+        };
+      }, [card, skyRef]);
+
       return h('canvas', {
         ref: canvasRef,
-        'data-dcw-blank': '',
+        'data-dcw-blank-session': '',
         'aria-hidden': 'true',
         style: {
-          position: 'fixed',
+          position: 'absolute',
           left: '0px',
-          top: '0px',
-          width: '0px',
-          height: '0px',
-          display: 'none',
+          top: `-${BAND}px`,
+          width: '100%',
+          height: `${BAND}px`,
+          display: 'block',
           pointerEvents: 'none',
+          zIndex: -1,
+          // The sky band above the card is supplied by the mirrored
+          // background Canvas; this local layer shows only the card region.
+          clipPath: `inset(${BAND}px 0 0 0)`,
         },
       });
+    }
+
+    /** A small static, theme-aware weather thumbnail for the picker. */
+    function WeatherSwatch({ kind }) {
+      const snow = kind === 'snow';
+      return h('svg', {
+        className: 'dcw-swatch',
+        viewBox: '0 0 56 36',
+        'aria-hidden': 'true',
+        focusable: 'false',
+      },
+        h('rect', {
+          x: 6, y: 24, width: 44, height: 9, rx: 4.5,
+          fill: 'none', stroke: 'currentColor', strokeOpacity: 0.42, strokeWidth: 1.2,
+        }),
+        snow
+          ? h(React.Fragment, null,
+              h('g', { fill: 'currentColor' },
+                h('circle', { cx: 12, cy: 8.5, r: 1.25, opacity: 0.9 }),
+                h('circle', { cx: 19.5, cy: 16.5, r: 0.95, opacity: 0.66 }),
+                h('circle', { cx: 27, cy: 10, r: 1.45, opacity: 0.82 }),
+                h('circle', { cx: 34.5, cy: 18.5, r: 0.95, opacity: 0.62 }),
+                h('circle', { cx: 23, cy: 21.5, r: 1.05, opacity: 0.75 }),
+                h('circle', { cx: 37, cy: 7.5, r: 0.85, opacity: 0.55 }),
+              ),
+              h('path', {
+                d: 'M9 23.3 Q14 21.7 18 22.4 T27 22.7 T37 22.1 T47 23.2',
+                fill: 'none', stroke: 'var(--dsw-alias-brand-primary, #5b8fa8)',
+                strokeWidth: 1.15, strokeLinecap: 'round', opacity: 0.8,
+              }),
+              h('g', {
+                fill: 'none', stroke: 'var(--dsw-alias-brand-primary, #5b8fa8)',
+                strokeWidth: 0.8, strokeLinecap: 'round', opacity: 0.55,
+              },
+                h('path', { d: 'M54 1 L45 12 M54 1 L50 14 M54 1 L40 7 M54 1 L52 10' }),
+                h('path', { d: 'M7 34 L15 27 M7 34 L12 25 M7 34 L18 31' }),
+              ),
+            )
+          : h(React.Fragment, null,
+              h('g', {
+                fill: 'none', stroke: 'var(--dsw-alias-brand-primary, #5b8fa8)',
+                strokeWidth: 1.15, strokeLinecap: 'round', opacity: 0.78,
+              },
+                h('path', { d: 'M14 4.5 L11.7 10.7 M25 8.5 L22.7 14.8 M35 4.5 L32.7 10.7 M43 10 L40.8 15.5 M20 16.5 L18.2 21' }),
+              ),
+              h('g', {
+                fill: 'none', stroke: 'currentColor', strokeWidth: 0.9, opacity: 0.55,
+              },
+                h('ellipse', { cx: 17, cy: 23.6, rx: 3.5, ry: 1.1 }),
+                h('ellipse', { cx: 32, cy: 23.6, rx: 2.7, ry: 0.85 }),
+                h('ellipse', { cx: 43.5, cy: 23.6, rx: 2.1, ry: 0.65 }),
+              ),
+              h('path', {
+                d: 'M9 22.9 L47 22.9', fill: 'none',
+                stroke: 'var(--dsw-alias-brand-primary, #5b8fa8)',
+                strokeWidth: 1, strokeLinecap: 'round', opacity: 0.5,
+              }),
+            ),
+      );
     }
 
     /**
@@ -1226,6 +1427,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dcw-option-name' }, t(option.name)),
             h('span', { className: 'dcw-option-desc' }, t(option.desc)),
           ),
+          h(WeatherSwatch, { kind: option.value }),
         ))),
         h('div', {
           className: 'dcw-config-foot',
@@ -1242,9 +1444,22 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
 
     const CSS_TEXT = `
-/* Keep the host toolbar row above the frost canvas inside a session card. */
-[data-composer-card]:has([data-dcw-session]) > :last-child {
-  z-index: 0;
+/* Put each weather Canvas in the composer card's own stacking context:
+   above the card background/shadows, below every text and control child. */
+[data-composer-card]:has([data-dcw-session]),
+[data-composer-card]:has([data-dcw-blank-session]) {
+  isolation: isolate;
+}
+
+/* Layout-neutral HOC frame; its background sky Canvas sits behind all
+   conversation content in the positioned conversation body, while the card
+   portal stays clipped to the card's own region. */
+.dcw-hero-frame {
+  display: contents;
+}
+
+[data-conversation-content]:has([data-dcw-blank-sky]) {
+  isolation: isolate;
 }
 
 .dcw-config {
@@ -1328,6 +1543,7 @@ window.__ModuleLoader__.load({
 .dcw-option-text {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   gap: 3px;
   min-width: 0;
 }
@@ -1340,13 +1556,22 @@ window.__ModuleLoader__.load({
 }
 
 .dcw-option-desc {
-  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #8b93a3));
+  color: var(--dsw-alias-label-secondary, #5f6f84);
   font-size: 12px;
   line-height: 18px;
 }
 
+.dcw-swatch {
+  flex: none;
+  align-self: center;
+  width: 56px;
+  height: 36px;
+  margin-left: auto;
+  color: var(--dsw-alias-label-secondary, #5f6f84);
+}
+
 .dcw-config-foot {
-  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary, #8b93a3));
+  color: var(--dsw-alias-label-secondary, #5f6f84);
   font-size: 11.5px;
   line-height: 16px;
 }
@@ -1396,13 +1621,14 @@ window.__ModuleLoader__.load({
         locale: NS,
       }, SessionWeather));
 
-      // Fallback for the blank new-session composer: it has no overlay anchor.
-      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay',
+      // Blank new-session fallback: the official HOC layer is mounted only in
+      // the Conversation view and receives `hero: true` only on the blank home.
+      ctx.slots.inject('conversation.hero.frame', () => ctx.slots.register({
+        name: 'conversation.hero.frame',
         id: 'composer-weather-blank',
-        order: 0,
+        order: 100,
         locale: NS,
-      }, BlankWeather));
+      }, HeroWeatherFrame));
 
       // Weather picker on this bundle's page in Plugins.
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
