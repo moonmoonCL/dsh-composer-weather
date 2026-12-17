@@ -8,6 +8,8 @@
 
 **当前版本：`v0.1.2`** · 目标宿主：DeepSeek Harness `0.3.0-rc.2`（`engines.dsh: ^0.3.0-rc.2`）· 包名 / bundle：`dsh-composer-weather` · 非官方 MIT 社区插件
 
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+
 ## 看它动起来
 
 | 细雪（默认） | 细雨 |

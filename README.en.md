@@ -8,6 +8,8 @@
 
 **Current version: `v0.1.2`** · Target host: DeepSeek Harness `0.3.0-rc.2` (`engines.dsh: ^0.3.0-rc.2`) · Package / bundle: `dsh-composer-weather` · Unofficial MIT community plugin
 
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information on that site.
+
 ## See it in motion
 
 | Fine snow (default) | Fine rain |
