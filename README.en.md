@@ -2,77 +2,103 @@
 
 [中文](README.md) | **English**
 
-A small, restrained patch of ambient weather above the DeepSeek Harness composer. The current release offers **Snow (default)** and **Rain**, appears as soon as the plugin is enabled, and is decoration only.
+[GitHub](https://github.com/moonmoonCL/dsh-composer-weather) · [Releases](https://github.com/moonmoonCL/dsh-composer-weather/releases) · [npm](https://www.npmjs.com/package/dsh-composer-weather) · [Issues](https://github.com/moonmoonCL/dsh-composer-weather/issues) · [CHANGELOG](CHANGELOG.md) · [Design notes](docs/DESIGN.md)
 
-[GitHub](https://github.com/moonmoonCL/dsh-composer-weather) · [Releases](https://github.com/moonmoonCL/dsh-composer-weather/releases) · [Issues](https://github.com/moonmoonCL/dsh-composer-weather/issues)
+> Not a theme, not a forecast, not a game. Just a small, quiet weather band about 160px above the DSH composer: **fine snow (default) or fine rain only**.
 
-> Package / bundle: `dsh-composer-weather` · Host patch row id: `composer-weather` · Version: `0.1.1`  
-> Target host: DeepSeek Harness `0.3.0-rc.2` (`engines.dsh: ^0.3.0-rc.2`)
+**Current version: `v0.1.2`** · Target host: DeepSeek Harness `0.3.0-rc.2` (`engines.dsh: ^0.3.0-rc.2`) · Package / bundle: `dsh-composer-weather` · Unofficial MIT community plugin
 
-## Preview
+## See it in motion
 
-The screenshots below load the real `client.js` inside an offline harness that mirrors the DSH `0.3.0-rc.2` composer DOM. They are not live DSH screenshots.
-
-| Snow · dark | Rain · dark |
+| Fine snow (default) | Fine rain |
 | --- | --- |
-| ![Snow dust, thin snow rim and two corner frosts](docs/preview-snow-dark.png) | ![Fine slanted rain streaks and tiny rings on the top rim](docs/preview-rain-dark.png) |
-| **Snow · light** | **Weather picker · light** |
-| ![Snow in the light theme](docs/preview-snow-light.png) | ![Weather picker with Snow and Rain choices and static swatches](docs/preview-config-light.png) |
+| ![Real DSH conversation: fine snow above the composer](docs/media/snow.gif) | ![Real DSH conversation: fine rain above the composer](docs/media/rain.gif) |
 
-## What it does
+*These 3.2-second GIFs were recorded from a **real DSH `0.3.0-rc.2` conversation page** (isolated profile, local mock model endpoint, Web/Chromium 1440×757 viewport), cropped to the composer area. They are not offline harness renders and contain no real user data.*
 
-- **Local band only:** about 160px above the composer, matching the composer card width. It does not reserve page height, cover text or restyle host surfaces, controls or fonts.
-- **Snow:** sparse drifting dust, a breathing 1–3px snow rim, fast-settling local deposits (capped at 4.6px), and fine fern-like frost with soft haze in the top-right and bottom-left corners.
-- **Rain:** thin slanted streaks, tiny expanding rings where drops meet the top rim, and a faint wet highlight along that rim. No snow cap, no puddle, no storm.
-- **Ambient only:** no draft access, no keyboard/pointer/wheel interception, no send/Enter response, no hover buttons, no sound and no network requests.
-- **Theme aware:** follows DSH dark/light attributes; `prefers-reduced-motion` draws representative still frames.
-- **Frugal rendering:** pauses when hidden or offscreen; DPR capped at 2; animation limited to about 60fps. The complete frost texture is cached offscreen per geometry, radius, DPR and theme and only blitted on animation frames.
-- **On by enabling:** no expiry date, no seasonal switching. The picker is on the bundle page and its choice persists in this browser's `localStorage`.
+Real static screenshots (snow / rain × light / dark): [snow light](docs/media/active-session-snow-light.png) · [rain light](docs/media/active-session-rain-light.png) · [snow dark](docs/media/active-session-snow-dark.png) · [rain dark](docs/media/active-session-rain-dark.png). Offline harness config preview: [weather picker, light](docs/preview-config-light.png). Full validation record: [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Install
 
-In DeepSeek Harness open **Plugins → Add plugin** and enter:
+In DeepSeek Harness open **Plugins → Add plugin** and use either:
 
 ```text
+dsh-composer-weather                 # npm package name (v0.1.2)
 https://github.com/moonmoonCL/dsh-composer-weather
 ```
 
-Or use the DSH CLI:
+Or download `dsh-composer-weather-0.1.2.tgz` from the Release and select it in **Add plugin**.
+
+Web CLI:
 
 ```sh
+dsh plugin --profile web add dsh-composer-weather
+# or install from GitHub:
 dsh plugin --profile web add github:moonmoonCL/dsh-composer-weather
 ```
 
-You can also download the `.tgz` from the [v0.1.1 Release](https://github.com/moonmoonCL/dsh-composer-weather/releases/tag/v0.1.1) and select it in **Add plugin**.
-
-Then confirm and enable **Composer weather / 输入框天气**.
+Confirm and enable **Composer weather / 输入框天气**. It shows immediately, with fine snow by default; there is no seasonal or expiry window. On Desktop, prefer the in-app **Plugins → Add plugin** flow.
 
 ## Switch weather
 
 1. Open **Plugins → Composer weather**.
-2. In the **Weather** card below the README, choose **Snow** or **Rain**. The static swatches show the difference without leaving the page; the choice applies immediately and is stored under `dsh.composerWeather.v1`.
-3. Turning the bundle off removes the weather completely. Re-enabling it restores the last saved choice (Snow by default).
+2. In the **Weather** card below the README, choose **Snow** or **Rain**. Each choice has a static, theme-aware swatch. The change applies immediately and is saved in this browser's `localStorage` (`dsh.composerWeather.v1`).
+3. If saving fails, the choice still applies on this page and the card says it was not saved. An invalid stored value falls back to Snow. Turning the bundle off removes the effect; enabling again restores the last saved choice.
 
-## Integration and limitations
+Weather is the only setting. There are no composer buttons or hover controls.
 
-- **Session composers** use DSH's official `conversation.input.overlay` slot. The Canvas sits in the card's isolated stacking context at `z-index:-1`: above the background, below text and the real toolbar `row` and trailing `dock`.
-- **Blank new-session home** has no official overlay anchor in `0.3.0-rc.2`. It uses the official `conversation.hero.frame` HOC (`hero: true` only on the blank home): the local Canvas is portaled into the card and clipped to the card region, while a mirrored background Canvas paints the sky band behind all conversation content. Both layers follow host layout observers and unmount when a Session starts or the view leaves.
-- **Verification scope:** the blank home, plugin list, bundle config, persistence and real light-theme colors were exercised in an isolated real DSH `0.3.0-rc.2` profile. The official session-overlay path is covered by host-source checks, the offline harness and composited pixel assertions, but has not yet been visually confirmed inside a real active-session page.
-- Web/Chromium only (DSH Desktop is Electron). Long-session power use and low-end GPU frame rates are not measured. Preferences are local to one browser. UI copy is available in Chinese and English; other DSH locales fall back to English.
-- Only Snow and Rain ship. Research concepts such as petals, autumn leaves, mist or sunlight are not part of the plugin.
+## What it does — and deliberately doesn't
 
-## Privacy
+- **Above the composer only:** a local band about 160px tall, matching the composer card's width. It does not reserve page height, lower transcript opacity, or change the host theme, layout, borders, controls or fonts.
+- **Fine snow:** sparse drifting dust, a breathing 1–3px snow ridge, fast-settling local deposits (capped at 4.6px), and fern-like frost in two corners.
+- **Fine rain:** thin diagonal streaks, tiny expanding rings where drops meet the top edge, and a faint wet highlight. No snow cap, no puddle, no storm.
+- **Dark / light themes:** follows DSH's `data-ds-dark-theme`; config descriptions and status meet WCAG AA 4.5:1 in both themes.
+- **Ambient and input-safe:** never reads draft or conversation text, never reacts to sends or Enter, never captures keyboard, mouse, wheel or clicks; no sound and no network requests.
+- **Reduced motion:** under `prefers-reduced-motion: reduce` it paints representative still frames only.
+- **Throttling choices, not a power-use claim:** pauses when hidden or offscreen; DPR ≤ 2; ~60fps cap; the complete frost texture is cached offscreen per geometry, radius, DPR and theme and only blitted on frames. Long-running power and low-end GPU frame rate were not measured.
 
-No network access, no reading of drafts or conversation text, no telemetry and no history changes. The plugin only reads the composer card geometry/radius and the DSH theme attribute to align and color itself. The locally stored weather choice is the only persistence.
+## How it attaches in DSH
 
-## Development
+- **Session / selected-workspace composer:** official `conversation.input.overlay` slot inside `[data-composer-overlay]`. The card uses `isolation: isolate`; the Canvas sits at `z-index: -1`, above the card background and below text, the real toolbar row and the trailing dock.
+- **Blank home:** the official overlay anchor is absent. The plugin uses the official `conversation.hero.frame` HOC (`hero === true` only). The local Canvas is portaled into the card and clipped to the card region; a second mirrored sky Canvas sits behind all conversation content in an isolated background layer. Two `ResizeObserver`s follow layout changes; everything unmounts when a Session starts or the view leaves.
+- Web / Chromium rendering only. Re-check these host contracts after DSH upgrades.
+
+## What has been verified
+
+- **Automated:** `npm test` runs manifest/static checks and **67 headless-Chrome integration checks**; GitHub Actions runs the same tests and `npm pack --dry-run` on Ubuntu.
+- **Real DSH `0.3.0-rc.2` on 2026-12-17 in an isolated temporary profile:**
+  - **Active-session page verified live:** after sending a message and receiving a local mock assistant reply through the real UI, the Canvas was mounted in the official overlay slot (774×260, 160px above the card plus the card height). The card had `isolation: isolate`, Canvas `z-index:-1`, and `row` / `dock` stayed at `auto`; no blank-home fallback remained.
+  - Real Plugins card switch to Rain updated `localStorage=rain` and the status line; returning to the active conversation repainted rain and rings. Light/dark repaint worked. No runtime exceptions, console errors or warnings.
+  - A separate blank-home profile verified the card-clipped local Canvas, background sky layer and layering below hero content; switching to Rain persisted and repainted.
+- **Not separately verified:** the DSH Desktop / Electron window, other host versions such as `0.3.0-rc.3`, a real third-party model API end-to-end (the live session used a local mock model endpoint, not a model-quality test), other DSH locales, mobile, long-running power or low-end GPU frame rate.
+- UI copy is Chinese and English; other DSH locales fall back to English. Preferences stay in one browser.
+
+See [docs/VERIFICATION.md](docs/VERIFICATION.md) for environments, evidence and limits.
+
+## Development and checks
 
 ```sh
-npm test
+npm test                       # static validation + headless Chrome integration suite
+node test/validate.mjs         # manifest, resources and static boundaries only
+node test/browser-test.mjs     # offline harness browser regression only
 ```
 
-This runs manifest/static checks plus a headless Chrome integration suite against the real `client.js` in the offline harness. Chrome/Chromium is required; override its path with `CHROME_PATH`. See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [design notes](docs/DESIGN.md).
+Chrome / Chromium is required; override it with `CHROME_PATH`. `test/harness.html` and `test/vendor/` are test-only and not published in the package or installed into a DSH profile. See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [docs/DESIGN.md](docs/DESIGN.md).
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.js` | Empty Host entry that lets the Loader mount the Client bundle |
+| `client.js` | Weather engine, cached frost layer, theme, preference, slots and config card |
+| `cordis.patch.yml`, `package.json` | Host patch row; bundle / Client manifest, version, exports, packed files |
+| `locale/zh.json`, `locale/en.json` | Plugin list and detail title/description |
+| `icon.svg`, `docs/icon-180.png` | Original 36×36 vector icon and 180×180 storefront tile |
+| `screenshots.json` | Storefront declarations for four real conversation screenshots |
+| `docs/media/` | Real-session snow/rain GIFs and light/dark screenshots |
+| `docs/VERIFICATION.md`, `docs/DESIGN.md` | Real validation record; design and source notes |
+| `test/` | Static validation, offline harness and browser regression (not published) |
 
 ## License
 
-MIT. The weather implementation, icon, copy and tests are original to this project; see [design notes](docs/DESIGN.md#来源与原创边界) for the community projects consulted during research.
+MIT (see [LICENSE](LICENSE)). Implementation, icon, copy and tests are original; community projects consulted during research are listed in [docs/DESIGN.md](docs/DESIGN.md#来源与原创边界).

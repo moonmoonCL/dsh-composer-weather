@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.2] - 2026-12-17
+
+### Added
+
+- **Real active-session evidence for DSH `0.3.0-rc.2`:** verified the official `conversation.input.overlay` path in an isolated real DSH Web profile (seeded preview workspace + local OpenAI-compatible mock model). Captured real snow/rain light/dark screenshots and two 3.2-second GIFs in `docs/media/`, plus [docs/VERIFICATION.md](docs/VERIFICATION.md) with environment and result details.
+- Storefront assets: `docs/icon-180.png` (raster 180×180 tile) and `screenshots.json` listing the four real active-session screenshots.
+- npm distribution metadata: package is public (`private` removed) so `dsh plugin ... add dsh-composer-weather` and storefronts can use the registry.
+
+### Changed
+
+- README hero now opens with the real snow/rain GIFs, a concise “what it is / what it deliberately isn't” positioning, npm-first install choices and the actual verification scope; English README mirrors it.
+- Version `0.1.2`; test/docs checks extended for the new media, icon, screenshots declaration and verification record.
+
+### Verified
+
+- Real DSH Web active conversation: Canvas 774×260 in the official overlay anchor, card `isolation: isolate`, Canvas `z-index:-1`, toolbar row/dock `auto`; no blank fallback; real Plugins card switch to rain persisted and repainted; dark/light host attribute repaint; zero runtime exceptions / console errors / warnings.
+- Still not separately tested: Desktop / Electron UI, DSH versions other than `0.3.0-rc.2`, real third-party model APIs in the live session (local mock used), long-running power and low-end GPU frame rate.
+
 ## [0.1.1] - 2026-12-16
 
 ### Fixed

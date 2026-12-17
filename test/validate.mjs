@@ -34,10 +34,10 @@ check('client no longer injects the unused ui-layout package', !pkg.dsh?.client?
 for (const exportKey of ['.', './client', './locale/*.json', './icon', './package.json']) {
   check(`exports has ${exportKey}`, Object.hasOwn(pkg.exports ?? {}, exportKey));
 }
-for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'LICENSE', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/DESIGN.md', '.github/workflows/test.yml', '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml']) {
+for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json', 'locale/zh.json', 'icon.svg', 'LICENSE', 'README.md', 'README.en.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/DESIGN.md', 'docs/VERIFICATION.md', 'docs/icon-180.png', 'docs/icon-180.svg', 'docs/media/snow.gif', 'docs/media/rain.gif', 'docs/media/active-session-snow-light.png', 'docs/media/active-session-rain-light.png', 'docs/media/active-session-snow-dark.png', 'docs/media/active-session-rain-dark.png', 'screenshots.json', '.github/workflows/test.yml', '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/feature_request.yml']) {
   check(`required resource ${file} exists`, existsSync(resolve(root, file)));
 }
-for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'docs', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) {
+for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'docs', 'screenshots.json', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) {
   check(`files includes ${entry}`, pkg.files?.includes(entry));
 }
 for (const file of ['index.js', 'client.js']) {
@@ -77,7 +77,19 @@ check('config includes static weather swatches', client.includes('function Weath
 check('browser harness reproduces the real row then dock order', /data-harness-toolbar[\s\S]*?data-harness-dock/.test(read('test/harness.js')));
 check('browser tests assert composited pixels, caching, pause/resume and storage failures', ['Page.captureScreenshot', 'stroke === 0', 'fillRect === 0', 'visibilitychange', 'IntersectionObserver', 'localStorage.setItem', 'stays above', 'conversation.hero.frame'].every((needle) => read('test/browser-test.mjs').includes(needle)));
 check('CHANGELOG records the current version', read('CHANGELOG.md').includes(`## [${pkg.version}]`));
-check('README title and manifest agree on version', read('README.md').includes(`版本：\`${pkg.version}\``) && read('README.en.md').includes(`Version: \`${pkg.version}\``));
+check('READMEs and manifest agree on version', read('README.md').includes(`v${pkg.version}`) && read('README.en.md').includes(`v${pkg.version}`) && read('docs/VERIFICATION.md').includes('0.3.0-rc.2'));
+check('README leads with real active-session GIF evidence, not harness renders', read('README.md').includes('](docs/media/snow.gif)') && read('README.md').includes('](docs/media/rain.gif)') && /真实 DSH/.test(read('README.md')) && read('README.en.md').includes('](docs/media/snow.gif)'));
+check('README keeps clear unofficial-community and unverified-scope statements', read('README.md').includes('非官方 MIT 社区插件') && read('README.md').includes('仍未单独验收') && read('README.en.md').includes('Unofficial MIT community plugin') && read('README.en.md').includes('Not separately verified'));
+check('verification record discloses mock model and active-session checks', read('docs/VERIFICATION.md').includes('mock 模型') && read('docs/VERIFICATION.md').includes('有会话页面（本次新增）') && read('docs/VERIFICATION.md').includes('conversation.input.overlay'));
+const screenshots = json('screenshots.json');
+check('screenshots.json declares 1-8 relative real screenshots', Array.isArray(screenshots) && screenshots.length === 4 && screenshots.every((entry) => typeof entry === 'string' && !entry.startsWith('/') && !entry.includes('..') && existsSync(resolve(root, entry)) && entry.includes('active-session-')));
+for (const media of ['docs/media/snow.gif', 'docs/media/rain.gif']) {
+  const bytes = readFileSync(resolve(root, media));
+  check(`${media} is a non-empty GIF89a animation asset`, bytes.length > 20 * 1024 && bytes.length < 1024 * 1024 && bytes.subarray(0, 6).toString('ascii') === 'GIF89a', `${bytes.length} bytes`);
+}
+const iconPng = readFileSync(resolve(root, 'docs/icon-180.png'));
+check('storefront tile is a 180x180 PNG', iconPng.subarray(1, 4).toString('ascii') === 'PNG' && iconPng.readUInt32BE(16) === 180 && iconPng.readUInt32BE(20) === 180);
+check('package is ready for public npm publication', pkg.private !== true && /^\d+\.\d+\.\d+$/.test(pkg.version));
 check('CI runs npm test on pushes and pull requests', /npm test/.test(read('.github/workflows/test.yml')) && /pull_request/.test(read('.github/workflows/test.yml')));
 
 const zh = json('locale/zh.json');

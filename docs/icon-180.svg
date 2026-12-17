@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="22" y1="8" x2="158" y2="174" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F7FBFF"/>
+      <stop offset="0.55" stop-color="#E7F3FF"/>
+      <stop offset="1" stop-color="#D3E7FC"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(135 23) rotate(125) scale(122)">
+      <stop stop-color="#FFFFFF" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="capsule" x1="45" y1="101" x2="135" y2="132" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3F84C9"/>
+      <stop offset="1" stop-color="#72B4EA"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="117" y1="47" x2="130" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B3F1"/>
+      <stop offset="1" stop-color="#2872BE"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="176" height="176" rx="40" fill="url(#bg)"/>
+  <rect x="2" y="2" width="176" height="176" rx="40" fill="url(#glow)"/>
+  <rect x="3" y="3" width="174" height="174" rx="39" stroke="#B5D1EF" stroke-width="2"/>
+  <g fill="#B7D7F4">
+    <circle cx="36" cy="66" r="3.2" opacity="0.75"/>
+    <circle cx="53" cy="52" r="2" opacity="0.6"/>
+    <circle cx="92" cy="42" r="2.4" opacity="0.55"/>
+    <circle cx="108" cy="64" r="1.8" opacity="0.55"/>
+    <circle cx="151" cy="79" r="2.2" opacity="0.5"/>
+  </g>
+  <g transform="translate(26 22) scale(3.35)">
+    <rect x="4.5" y="23.5" width="27" height="9.5" rx="4.75" stroke="url(#capsule)" stroke-width="2"/>
+    <g stroke="#70B2E8" stroke-width="1.55" stroke-linecap="round">
+      <path d="M12 6.5v11"/>
+      <path d="m7.4 9.15 9.2 5.7"/>
+      <path d="m7.4 14.85 9.2-5.7"/>
+    </g>
+    <path d="M25.2 6.6c1.6 2.6 2.9 4.3 2.9 6a2.9 2.9 0 0 1-5.8 0c0-1.7 1.3-3.4 2.9-6Z" fill="url(#drop)"/>
+    <circle cx="30.3" cy="15.1" r="1.25" fill="#3F88CF"/>
+  </g>
+</svg>

@@ -1,7 +1,6 @@
 {
   "name": "dsh-composer-weather",
-  "version": "0.1.1",
-  "private": true,
+  "version": "0.1.2",
   "description": "Restrained ambient weather above the DeepSeek Harness composer: snow or fine rain, local to the input and without draft interaction.",
   "type": "module",
   "license": "MIT",
@@ -44,6 +43,7 @@
     "locale/*.json",
     "icon.svg",
     "docs",
+    "screenshots.json",
     "CHANGELOG.md",
     "README.md",
     "README.en.md",
